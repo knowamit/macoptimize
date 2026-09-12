@@ -6,7 +6,7 @@
 
 set -uo pipefail
 
-VERSION="1.2.0"
+VERSION="1.2.1"
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
@@ -968,6 +968,72 @@ _storage_scan() {
             SCAN_TYPES+=("downloads")
         fi
     fi
+
+    # Installer files (.dmg/.pkg) sitting in Downloads — separate from age check,
+    # these are safe to remove once the app is installed regardless of age
+    local installer_kb=0
+    if [[ -d ~/Downloads ]]; then
+        installer_kb=$(find ~/Downloads -maxdepth 2 \( -iname "*.dmg" -o -iname "*.pkg" \) -type f -exec du -sk {} + 2>/dev/null | awk '{s+=$1} END {printf "%d", s+0}')
+        if (( installer_kb > 51200 )); then
+            SCAN_NAMES+=("Installer files (.dmg/.pkg)")
+            SCAN_SIZES+=("$installer_kb")
+            SCAN_PATHS+=("$HOME/Downloads")
+            SCAN_SAFETY+=("yellow")
+            SCAN_TYPES+=("installer")
+        fi
+    fi
+
+    # Chrome cache
+    local chrome_kb
+    chrome_kb=$(_dir_size_kb ~/Library/Caches/Google/Chrome)
+    if (( chrome_kb > 102400 )); then
+        SCAN_NAMES+=("Chrome cache")
+        SCAN_SIZES+=("$chrome_kb")
+        SCAN_PATHS+=("$HOME/Library/Caches/Google/Chrome")
+        SCAN_SAFETY+=("green")
+        SCAN_TYPES+=("cache")
+    fi
+
+    # Safari cache
+    local safari_kb
+    safari_kb=$(_dir_size_kb ~/Library/Caches/com.apple.Safari)
+    if (( safari_kb > 51200 )); then
+        SCAN_NAMES+=("Safari cache")
+        SCAN_SIZES+=("$safari_kb")
+        SCAN_PATHS+=("$HOME/Library/Caches/com.apple.Safari")
+        SCAN_SAFETY+=("green")
+        SCAN_TYPES+=("cache")
+    fi
+
+    # Arc browser cache
+    local arc_kb
+    arc_kb=$(_dir_size_kb ~/Library/Caches/company.thebrowser.Browser)
+    if (( arc_kb > 51200 )); then
+        SCAN_NAMES+=("Arc cache")
+        SCAN_SIZES+=("$arc_kb")
+        SCAN_PATHS+=("$HOME/Library/Caches/company.thebrowser.Browser")
+        SCAN_SAFETY+=("green")
+        SCAN_TYPES+=("cache")
+    fi
+
+    # Docker reclaimable space (images/containers/build cache)
+    if command -v docker &>/dev/null && docker info &>/dev/null; then
+        local docker_kb
+        docker_kb=$(docker system df --format '{{.Reclaimable}}' 2>/dev/null | awk '
+            { n=$1+0
+              if ($0 ~ /GB/) n*=1048576
+              else if ($0 ~ /MB/) n*=1024
+              else if ($0 ~ /KB/) n*=1
+              s+=n }
+            END { printf "%d", s+0 }')
+        if (( docker_kb > 512000 )); then
+            SCAN_NAMES+=("Docker (reclaimable)")
+            SCAN_SIZES+=("$docker_kb")
+            SCAN_PATHS+=("")
+            SCAN_SAFETY+=("yellow")
+            SCAN_TYPES+=("docker")
+        fi
+    fi
 }
 
 # Build large files list using mdfind (Spotlight)
@@ -1313,6 +1379,14 @@ _tui_clean_checked() {
                 downloads)
                     # Only delete files older than 90 days
                     find "$path" -maxdepth 1 -type f -mtime +90 -delete 2>/dev/null
+                    ;;
+                installer)
+                    # Only delete installer files, not the whole Downloads dir
+                    find "$path" -maxdepth 2 \( -iname "*.dmg" -o -iname "*.pkg" \) -type f -delete 2>/dev/null
+                    ;;
+                docker)
+                    # Not a path — runs docker's own prune instead of touching files directly
+                    docker system prune -f >/dev/null 2>&1
                     ;;
             esac
             echo -e " ${GREEN}✓${NC}"
