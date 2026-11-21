@@ -11,19 +11,19 @@ Built for developers running **Android, iOS, AI agents, and CLI tools** on Apple
 ### Homebrew (recommended)
 
 ```bash
-brew install ammroid/tap/macoptimize
+brew install knowamit/tap/macoptimize
 ```
 
 ### One-line installer
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Ammroid/macoptimize/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/knowamit/macoptimize/main/install.sh | bash
 ```
 
 ### Manual
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Ammroid/macoptimize/main/macoptimize -o ~/bin/macoptimize
+curl -fsSL https://raw.githubusercontent.com/knowamit/macoptimize/main/macoptimize -o ~/bin/macoptimize
 chmod +x ~/bin/macoptimize
 echo 'export PATH="$HOME/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
 ```
